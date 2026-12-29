@@ -5,8 +5,8 @@ Single supported entry point for local development and CI packaging.
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('help', 'preflight', 'status', 'restore', 'build', 'test', 'smoke', 'clean', 'format', 'check-format', 'check-xml', 'notices', 'path', 'changelog', 'deb', 'install-deb', 'msix', 'install-debug-msix', 'store-msix')]
-    [string]$Command = 'help',
+    [ValidateSet('menu', 'help', 'preflight', 'status', 'restore', 'build', 'test', 'smoke', 'clean', 'format', 'check-format', 'check-xml', 'notices', 'path', 'changelog', 'deb', 'install-deb', 'msix', 'install-debug-msix', 'store-msix')]
+    [string]$Command = 'menu',
     [switch]$Help,
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug',
     [ValidateSet('win-x64', 'win-arm64', 'linux-x64', 'linux-arm64')][string]$Runtime,
@@ -41,7 +41,23 @@ function Invoke-HelpMeDotNet {
     if ($LASTEXITCODE -ne 0) { throw "dotnet $($Arguments[0]) failed with exit code $LASTEXITCODE." }
 }
 
-if ($Help -or $Command -eq 'help') {
+if ($Command -eq 'menu' -and !$Help -and ![Console]::IsInputRedirected) {
+    $choices = @('preflight', 'status', 'restore', 'build', 'deb', 'msix', 'help')
+    while ($true) {
+        Write-Host "`n  HelpMe  /  $Configuration" -ForegroundColor Cyan
+        for ($index = 0; $index -lt $choices.Count; $index++) {
+            Write-Host ('  {0}  {1}' -f ($index + 1), $choices[$index])
+        }
+        $choice = Read-Host 'Select a command (0 to exit)'
+        if (!$choice -or $choice -eq '0') { return }
+        if ($choice -match '^[1-7]$') {
+            $task = $choices[[int]$choice - 1]
+            & pwsh -NoProfile -File $PSCommandPath -Command $task -Configuration $Configuration
+            if ($LASTEXITCODE) { Write-Warning "Exit code $LASTEXITCODE" }
+        }
+    }
+}
+if ($Help -or $Command -in 'help','menu') {
     @'
 HelpMe repository commands
   pwsh -NoProfile -File ./scripts/HelpMe.ps1 -Command <command> [options]
@@ -74,6 +90,20 @@ See scripts/README.md for output retention, cleanup, and release instructions.
 '@ | Write-Host
     exit 0
 }
+
+# Each invocation owns a new directory. Never clean a caller's temporary folder.
+$launcherArtifacts = [IO.Directory]::CreateDirectory((Join-Path $PSScriptRoot '../artifacts'))
+if ($launcherArtifacts.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked artifacts directory.' }
+$launcherScratchRoot = [IO.Directory]::CreateDirectory((Join-Path $launcherArtifacts.FullName 'tmp'))
+if ($launcherScratchRoot.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked scratch directory.' }
+$launcherRunPath = Join-Path $launcherScratchRoot.FullName ([guid]::NewGuid().ToString('N'))
+$launcherRunDirectory = New-Item -Path $launcherRunPath -ItemType Directory -ErrorAction Stop
+$originalTempPaths = @{ TMP = $env:TMP; TEMP = $env:TEMP; TMPDIR = $env:TMPDIR }
+try {
+    foreach ($variableName in $originalTempPaths.Keys) {
+        [Environment]::SetEnvironmentVariable($variableName, $launcherRunPath, 'Process')
+    }
+
 $previousArtifacts = $env:ArtifactsPath
 $previousUseArtifacts = $env:UseArtifactsOutput
 $env:UseArtifactsOutput = 'true'
@@ -170,4 +200,14 @@ try {
 finally {
     $env:ArtifactsPath = $previousArtifacts
     $env:UseArtifactsOutput = $previousUseArtifacts
+}
+} finally {
+    foreach ($variableName in $originalTempPaths.Keys) {
+        [Environment]::SetEnvironmentVariable($variableName, $originalTempPaths[$variableName], 'Process')
+    }
+    $launcherRunDirectory.Refresh()
+    if ($launcherRunDirectory.Exists -and $launcherRunDirectory.Parent.FullName -eq $launcherScratchRoot.FullName -and
+        $launcherRunDirectory.FullName -eq $launcherRunPath -and !($launcherRunDirectory.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        Remove-Item -LiteralPath $launcherRunPath -Recurse -Force -ErrorAction Continue
+    }
 }
