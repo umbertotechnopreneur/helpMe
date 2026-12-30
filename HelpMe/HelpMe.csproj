@@ -55,6 +55,9 @@ VBWR E -->
     <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
+  <Import Project="../Dependencies/VibeWare.Licensing/VibeWare.Licensing.props"
+    Condition="$([System.String]::Copy('$(TargetFramework)').Contains('-windows'))" />
+
   <ItemGroup>
     <EmbeddedResource Include="..\assets\vibeware-symbol.rgb" LogicalName="HelpMe.Assets.vibeware-symbol.rgb" />
     <Content Include="..\output\pdf\helpme-quick-reference.pdf" Link="docs\helpme-quick-reference.pdf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

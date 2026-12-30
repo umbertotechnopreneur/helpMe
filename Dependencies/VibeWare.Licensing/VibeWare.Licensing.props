@@ -1,0 +1,14 @@
+<Project>
+  <PropertyGroup>
+    <VibeWareLicensingPath>$(MSBuildThisFileDirectory)VibeWare.Licensing.dll</VibeWareLicensingPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="VibeWare.Licensing">
+      <HintPath>$(VibeWareLicensingPath)</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+  <Target Name="VerifyVibeWareLicensingAssembly" BeforeTargets="ResolveAssemblyReferences">
+    <VerifyFileHash File="$(VibeWareLicensingPath)" Hash="2072A650CE8AEF4597A07DF7F782F7F994ED08C468C77C9AA7F65BB6BFF87C38" Algorithm="SHA256" />
+  </Target>
+</Project>

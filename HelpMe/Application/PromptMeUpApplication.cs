@@ -140,6 +140,8 @@ public sealed class HelpMeApplication : IHelpMeApplication
         _text.SetLanguage(options.Language ?? SupportedLanguages.ResolveSystemLanguage());
 
         if (!await CheckLicenseAsync(options.Command, cancellationToken).ConfigureAwait(false)) return 3;
+        if (_license.Current.LocalTrialNotice is { } localTrialNotice)
+            Console.Error.WriteLine(_text.Text(localTrialNotice));
 
         if (options.Command == AppCommand.Version)
         {

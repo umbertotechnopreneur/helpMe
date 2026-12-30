@@ -5,7 +5,7 @@ Single supported entry point for local development and CI packaging.
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('menu', 'help', 'preflight', 'status', 'restore', 'build', 'test', 'smoke', 'clean', 'format', 'check-format', 'check-xml', 'notices', 'path', 'changelog', 'deb', 'install-deb', 'msix', 'install-debug-msix', 'store-msix')]
+    [ValidateSet('menu', 'help', 'preflight', 'status', 'restore', 'build', 'test', 'smoke', 'clean', 'format', 'check-format', 'check-xml', 'notices', 'path', 'changelog', 'deb', 'install-deb', 'windows', 'msix', 'install-debug-msix', 'store-msix')]
     [string]$Command = 'menu',
     [switch]$Help,
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug',
@@ -42,7 +42,7 @@ function Invoke-HelpMeDotNet {
 }
 
 if ($Command -eq 'menu' -and !$Help -and ![Console]::IsInputRedirected) {
-    $choices = @('preflight', 'status', 'restore', 'build', 'deb', 'msix', 'help')
+    $choices = @('preflight', 'status', 'restore', 'build', 'deb', 'windows', 'msix', 'help')
     while ($true) {
         Write-Host "`n  HelpMe  /  $Configuration" -ForegroundColor Cyan
         for ($index = 0; $index -lt $choices.Count; $index++) {
@@ -50,9 +50,16 @@ if ($Command -eq 'menu' -and !$Help -and ![Console]::IsInputRedirected) {
         }
         $choice = Read-Host 'Select a command (0 to exit)'
         if (!$choice -or $choice -eq '0') { return }
-        if ($choice -match '^[1-7]$') {
-            $task = $choices[[int]$choice - 1]
-            & pwsh -NoProfile -File $PSCommandPath -Command $task -Configuration $Configuration
+        $index = 0
+        if ([int]::TryParse($choice, [ref]$index) -and $index -ge 1 -and $index -le $choices.Count) {
+            $task = $choices[$index - 1]
+            $taskOptions = @()
+            if ($task -eq 'windows') {
+                $target = Read-Host 'Windows architecture (x64 or arm64)'
+                if ($target -notin @('x64', 'arm64')) { continue }
+                $taskOptions = @('-Architecture', $target)
+            }
+            & pwsh -NoProfile -File $PSCommandPath -Command $task -Configuration $Configuration @taskOptions
             if ($LASTEXITCODE) { Write-Warning "Exit code $LASTEXITCODE" }
         }
     }
@@ -75,11 +82,14 @@ Linux
   Package version comes from HelpMe.csproj. Packaging does not install or publish.
 
 Windows
+  windows -Architecture x64|arm64 [-OutputDirectory artifacts/<path>]
+          [-CertificateThumbprint <thumbprint>] [-SdkBinDirectory <path>]
+          Builds a signed MSI and a portable ZIP from one Release payload.
   msix -PublishDirectory <path> -Architecture x64|arm64 -Channel Debug|Store|Private
        [-Version <four-part-version>] [-Unsigned] [-CertificateThumbprint <thumbprint>]
   install-debug-msix -Version <four-part-version> [-Architecture x64|arm64]
   store-msix [-Version <three-part-version>]
-  Store artifacts are built in GitHub Actions. Windows distribution is MSIX-only.
+  Store MSIX artifacts are built in GitHub Actions.
 
 Utilities
   notices -Runtime <rid> -OutputDirectory artifacts/<payload> [-AssetsFile <path>]
@@ -169,6 +179,15 @@ try {
         'install-deb' {
             if (-not $PackagePath) { throw 'install-deb requires -PackagePath.' }
             & (Join-Path $commands 'install-deb.ps1') -PackagePath $PackagePath
+        }
+        'windows' {
+            if (-not $Architecture) { throw 'windows requires -Architecture x64 or arm64.' }
+            $arguments = @{ Architecture = $Architecture; WorkDirectory = $launcherRunPath }
+            foreach ($name in @('OutputDirectory', 'CertificateThumbprint', 'SdkBinDirectory')) {
+                $value = Get-Variable -Name $name -ValueOnly
+                if ($value) { $arguments[$name] = $value }
+            }
+            & (Join-Path $commands 'build-windows-distribution.ps1') @arguments
         }
         'msix' {
             if (-not $PublishDirectory -or -not $Architecture -or -not $Channel) { throw 'msix requires -PublishDirectory, -Architecture and -Channel.' }

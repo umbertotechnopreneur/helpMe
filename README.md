@@ -36,7 +36,7 @@ The examples below use `hm`. From source, replace it with `dotnet run --project 
 
 HelpMe targets Windows and Linux on x64 and ARM64. The framework-dependent packages require a compatible, separately installed Microsoft .NET 10 Runtime. Linux `.deb` packages declare the runtime and native library dependencies. Obtain the runtime from [Microsoft](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). See [build, installation, and release instructions](scripts/README.md). A configured workflow does not mean a package has already been published. I do not provide commercial Linux support or promise compatibility with every distribution.
 
-The commercial edition targets Windows 11 on x64 and ARM64 and uses MSIX. The existing [Microsoft Store listing](https://apps.microsoft.com/detail/9P2WJBVQMW4J) is for the previous PromptMeUp release; the HelpMe rebrand has not been submitted.
+The commercial edition targets Windows 11 on x64 and ARM64. For direct distribution, HelpMe has an MSI installer and a portable ZIP. Both share a 21-day trial per Windows user. HelpMe keeps working after the trial and shows a reminder at startup. The Microsoft Store uses a separate MSIX and manages its own licenses. The existing [Microsoft Store listing](https://apps.microsoft.com/detail/9P2WJBVQMW4J) is for the previous PromptMeUp release.
 
 ## Everyday use
 

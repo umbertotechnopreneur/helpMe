@@ -20,6 +20,12 @@
 
 These instructions apply to every change in this repository.
 
+The Windows project references the committed DLL in
+`Dependencies/VibeWare.Licensing/`. Build updates from the VibeWare source
+with `scripts/VibeWare.ps1 -Command licensing` in that repository, then replace
+the signed DLL and its generated MSBuild reference together and update the
+provenance notes. The reference checks the DLL's SHA-256 before compiling.
+
 ## Product writing and author voice
 
 - Keep AgentInbox, HelpMe, and WorkTrail visually consistent using [the MeUp style guide](docs/assets/meup/README.md). Use a common README structure and author signature, with a distinct accent color and concrete benefit for each product. Keep the main product purpose ahead of optional extras.
@@ -34,12 +40,12 @@ These instructions apply to every change in this repository.
 
 ## Distribution and build defaults
 
-- The commercial edition supports Windows 11 on x64 and ARM64 only. Distribute it only as MSIX.
+- The commercial edition supports Windows 11 on x64 and ARM64. Use MSIX for Microsoft Store distribution and MSI or portable ZIP for direct distribution.
 - Linux distribution uses Debian packages for x64 and ARM64. Keep local Debug packages separate from CI Release packages and document native dependencies and tested limits. macOS builds and packages are outside the current scope. Do not imply commercial Linux support or compatibility with every distribution.
 - When a build is explicitly requested, default to a local development/debug build using the Debug configuration. A generic build or release request does not authorize a Microsoft Store package. Produce a Store version only when the owner explicitly asks for one; never upload or publish it without explicit authorization.
 - Keep development/debug artifacts separate from Store release artifacts. These rules do not authorize running builds, changing release pipelines, creating tags, or publishing on their own.
 - The owner chooses every product and package version, including the fourth MSIX revision. Never increment or change it without explicit authorization. For an owner-requested forced local MSIX installation, use `Add-AppxPackage -Path <package> -ForceUpdateFromAnyVersion -ForceApplicationShutdown`. Never combine `-ForceApplicationShutdown` with `-ForceTargetApplicationShutdown`, and do not use `-Update` for the main package because that switch updates dependency packages. `-ForceUpdateFromAnyVersion` permits the requested package version to replace a higher installed version; it does not bypass Windows error `0x80073CFB` for the same package version with different content. If Windows refuses that equal-version replacement, report the error and obtain explicit authorization before removing and reinstalling the package; do not choose a new version.
-- Do not add Windows ZIP, standalone EXE, or MSI distribution unless the owner explicitly changes the MSIX-only decision.
+- Use the Windows command in `scripts/HelpMe.ps1` for direct MSI and ZIP packages. Both formats use the same local trial.
 
 ## Private business notes
 

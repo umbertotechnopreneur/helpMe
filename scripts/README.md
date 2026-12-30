@@ -78,6 +78,20 @@ The owner chooses the source version and creates an annotated `v<version>` tag o
 
 The Store workflow creates unsigned Windows x64 and ARM64 MSIX files for separate Partner Center submission. It does not upload to the Store. Store, Debug, and Private packages require a separately installed Microsoft .NET 10 Runtime matching the package architecture; obtain it from [Microsoft](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). `store-msix` is restricted to GitHub Actions. The `msix` command packages an already prepared framework-dependent Windows payload. Debug and Private packages use the owner's official Certum certificate, selected through `VIBEWARE_RELEASE_CERTIFICATE_THUMBPRINT` and available with its private key in the current user's certificate store. Their publisher is the certificate subject; the Store identity remains unchanged. A different publisher produces a different Windows package identity and does not replace an older package signed under another publisher. `install-debug-msix` retains the explicit owner-selected four-part version and requires separate installation authorization.
 
-The MSIX Start-menu entry uses a small Windows launcher to open the terminal; the `hm.exe` execution alias continues to invoke the console app directly. Before installing a Debug package, the helper checks for a compatible shared .NET 10 Runtime for the selected architecture. It reports a missing prerequisite and its official download location without installing it.
+The MSIX Start-menu entry uses a small Windows launcher to open the terminal. The `hm.exe` execution alias invokes the console app directly. Before installing a Debug package, the helper checks for a compatible shared .NET 10 Runtime for the selected architecture. It reports a missing prerequisite and its official download location.
+
+### Direct Windows packages
+
+Run `pwsh -NoProfile -File ./scripts/HelpMe.ps1 -Command windows -Architecture x64`
+or choose `arm64`. The command uses WiX 5 and the Windows SDK SignTool.
+It writes a signed MSI, a portable ZIP with the same signed application
+payload, and SHA-256 checksums to `artifacts/windows/<architecture>/`.
+Use the matching Microsoft .NET 10 Runtime. The MSI installs for the
+current user and adds the installation directory to the user PATH.
+Extract the ZIP and run `hm.exe` for portable use.
+
+Both formats read the same trial record from
+`%LOCALAPPDATA%\VibeWare\Licensing\Trials\helpme.json`. The MSIX continues
+to read its Store license.
 
 Keep only the latest validated package for each channel and architecture, its checksum, and minimal metadata. Preserve pending Store uploads, requested rollback packages, backups, and unresolved failure evidence. Clean generated output with literal, verified paths under `artifacts/`; never wipe the whole directory. Full repository rules are in [AGENTS.md](../AGENTS.md).

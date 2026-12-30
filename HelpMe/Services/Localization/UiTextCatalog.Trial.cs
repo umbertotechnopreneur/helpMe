@@ -37,6 +37,20 @@ internal static partial class UiTextCatalog
             German: "Keine aktive Microsoft Store-Lizenz",
             Spanish: "No hay una licencia activa de Microsoft Store",
             Vietnamese: "Không có giấy phép Microsoft Store đang hoạt động"));
+        entries.Add("Trial.LocalEnded", new(
+            English: "Your HelpMe trial has ended. You can keep using all features.",
+            Italian: "La prova di HelpMe è terminata. Puoi continuare a usare tutte le funzioni.",
+            French: "Votre essai de HelpMe est terminé. Vous pouvez continuer à utiliser toutes les fonctionnalités.",
+            German: "Deine HelpMe-Testphase ist abgelaufen. Du kannst weiterhin alle Funktionen nutzen.",
+            Spanish: "La prueba de HelpMe ha terminado. Puedes seguir usando todas las funciones.",
+            Vietnamese: "Thời gian dùng thử HelpMe đã kết thúc. Bạn có thể tiếp tục dùng mọi tính năng."));
+        entries.Add("Trial.LocalUnverifiable", new(
+            English: "HelpMe could not verify the local trial record. You can keep using all features.",
+            Italian: "HelpMe non ha potuto verificare la prova locale. Puoi continuare a usare tutte le funzioni.",
+            French: "HelpMe n’a pas pu vérifier l’essai local. Vous pouvez continuer à utiliser toutes les fonctionnalités.",
+            German: "HelpMe konnte den lokalen Teststatus nicht prüfen. Du kannst weiterhin alle Funktionen nutzen.",
+            Spanish: "HelpMe no pudo verificar la prueba local. Puedes seguir usando todas las funciones.",
+            Vietnamese: "HelpMe không thể xác minh trạng thái dùng thử cục bộ. Bạn có thể tiếp tục dùng mọi tính năng."));
         entries.Add("Trial.Unavailable", new(
             English: "Microsoft Store license could not be verified. Try again or open the Store.",
             Italian: "Impossibile verificare la licenza Microsoft Store. Riprova o apri lo Store.",
