@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using HelpMe.Models;
 #if WINDOWS
 using System.Runtime.InteropServices;
+using VibeWare.Licensing;
 using Windows.Services.Store;
 #endif
 
@@ -25,24 +26,43 @@ public interface IAppLicenseService
     #endregion
 }
 
-/// <summary>Reads the packaged Windows app license; source and Debug builds have no commercial trial.</summary>
+/// <summary>Uses Store licensing for packaged Windows builds and the local counter for unpackaged Windows releases.</summary>
 public sealed class AppLicenseService(ILogger<AppLicenseService> logger, TimeProvider clock) : IAppLicenseService
 {
     #region Fields
 
     private AppLicense _license = new(AppLicenseState.Unavailable);
+#if WINDOWS
+    private LocalTrial? _localTrial;
+#endif
 
     #endregion
 
     #region Properties
 
-    public AppLicense Current => _license.At(clock.GetUtcNow());
+    public AppLicense Current
+    {
+        get
+        {
+#if WINDOWS
+            if (_localTrial is { } local)
+            {
+                var status = local.Status;
+                var state = status.StateInvalid ? AppLicenseState.LocalTrialUnverifiable
+                    : status.IsExpired ? AppLicenseState.LocalTrialEnded : AppLicenseState.LocalTrial;
+                return new(state,
+                    status.ExpiresAt);
+            }
+#endif
+            return _license.At(clock.GetUtcNow());
+        }
+    }
 
     #endregion
 
     #region Methods
 
-    /// <summary>Uses the Store's cached entitlement and expiration, failing closed when licensing is unavailable.</summary>
+    /// <summary>Loads the direct trial or refreshes the Store entitlement for the current distribution.</summary>
     public async Task RefreshAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -55,9 +75,10 @@ public sealed class AppLicenseService(ILogger<AppLicenseService> logger, TimePro
 #if WINDOWS
         uint length = 0;
         var identityResult = GetCurrentPackageFullName(ref length, IntPtr.Zero);
-        if (identityResult == 15700) // APPMODEL_ERROR_NO_PACKAGE identifies an unpackaged source build.
+        if (identityResult == 15700) // APPMODEL_ERROR_NO_PACKAGE
         {
-            _license = new(AppLicenseState.Source);
+            if (_localTrial is null) _localTrial = LocalTrial.Open("helpme", clock);
+            else _localTrial.Refresh();
             return;
         }
         _license = new(AppLicenseState.Unavailable);

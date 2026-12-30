@@ -12,9 +12,19 @@
 - Keep artifact retention scoped to the relevant channel and target. Preserve the previous successful set until the replacement is complete. Keep package provenance and checksums where applicable. Published release assets require separate authorization to remove.
 - Keep private business notes, credentials, machine paths, logs and generated output out of Git. Keep temporary output in the project's ignored artifacts directory and remove task-owned intermediates when done.
 - Keep open work in `.github/tasks/todo.md`, reusable lessons in `lessons.md`, durable technical decisions in `memory.md`, and the latest completed activity in `done.md`. Keep records concise and link to their source instead of duplicating it.
+- Use one public launcher under `scripts/` for the interactive menu and direct commands. Preserve existing automation and keep support files internal.
+- Use the solution root's ignored `artifacts/` for all generated builds, packages, logs and intermediates. Scope temporary files to `artifacts/tmp/` and clean each run's scratch data on success and failure. Keep project scratch out of AppData, home directories and system temp.
+- Prefer the newest compatible shared tools and package caches. Use WiX 5 for Windows installers. Recreate missing inputs after cleanup from trusted sources, validating downloads and keeping build-only copies under `artifacts/`.
+- Keep only the latest successful development set per product, platform, architecture and required channel. Stage replacements separately and retain the previous set until success. Preserve published assets and unrelated files.
 <!-- vibe-workspace:common:end -->
 
 These instructions apply to every change in this repository.
+
+The Windows project references the committed DLL in
+`Dependencies/VibeWare.Licensing/`. Build updates from the VibeWare source
+with `scripts/VibeWare.ps1 -Command licensing` in that repository, then replace
+the signed DLL and its generated MSBuild reference together and update the
+provenance notes. The reference checks the DLL's SHA-256 before compiling.
 
 ## Product writing and author voice
 
@@ -30,12 +40,12 @@ These instructions apply to every change in this repository.
 
 ## Distribution and build defaults
 
-- The commercial edition supports Windows 11 on x64 and ARM64 only. Distribute it only as MSIX.
+- The commercial edition supports Windows 11 on x64 and ARM64. Use MSIX for Microsoft Store distribution and MSI or portable ZIP for direct distribution.
 - Linux distribution uses Debian packages for x64 and ARM64. Keep local Debug packages separate from CI Release packages and document native dependencies and tested limits. macOS builds and packages are outside the current scope. Do not imply commercial Linux support or compatibility with every distribution.
 - When a build is explicitly requested, default to a local development/debug build using the Debug configuration. A generic build or release request does not authorize a Microsoft Store package. Produce a Store version only when the owner explicitly asks for one; never upload or publish it without explicit authorization.
 - Keep development/debug artifacts separate from Store release artifacts. These rules do not authorize running builds, changing release pipelines, creating tags, or publishing on their own.
 - The owner chooses every product and package version, including the fourth MSIX revision. Never increment or change it without explicit authorization. For an owner-requested forced local MSIX installation, use `Add-AppxPackage -Path <package> -ForceUpdateFromAnyVersion -ForceApplicationShutdown`. Never combine `-ForceApplicationShutdown` with `-ForceTargetApplicationShutdown`, and do not use `-Update` for the main package because that switch updates dependency packages. `-ForceUpdateFromAnyVersion` permits the requested package version to replace a higher installed version; it does not bypass Windows error `0x80073CFB` for the same package version with different content. If Windows refuses that equal-version replacement, report the error and obtain explicit authorization before removing and reinstalling the package; do not choose a new version.
-- Do not add Windows ZIP, standalone EXE, or MSI distribution unless the owner explicitly changes the MSIX-only decision.
+- Use the Windows command in `scripts/HelpMe.ps1` for direct MSI and ZIP packages. Both formats use the same local trial.
 
 ## Private business notes
 
@@ -49,8 +59,9 @@ These instructions apply to every change in this repository.
 ## Shared delivery workflow
 
 - Prioritize Windows CI, then Linux. macOS jobs are outside the current scope.
-- Create MSIX release artifacts only through GitHub Actions. For explicit local debug testing, a signed MSIX may be built and installed from an ignored `artifacts/msix` subdirectory using the existing current-user certificate; do not upload, publish, tag, or describe it as a release. Create an annotated `v<version>` tag only after the matching source version is on `main`.
-- For an owner-requested local Debug build or reinstall, use the fast path: reuse the established Debug configuration and known current-user signing certificate, create the package, and attempt installation immediately. Verify only the installation result, installed version, and package status. Diagnose the signature, manifest, or dependencies only after installation fails, and do not run unrequested UI tests. Keep full validation for Release and Store builds. Run any mandatory cleanup quietly and report it concisely.
+- Create MSIX release artifacts only through GitHub Actions. For explicit local debug testing, a signed MSIX may be built and installed from an ignored `artifacts/msix` subdirectory using the owner's official Certum certificate; do not upload, publish, tag, or describe it as a release. Create an annotated `v<version>` tag only after the matching source version is on `main`.
+- Sign local Debug executables and MSIX packages with the owner's official Certum certificate. Use the configured official certificate and private key; if either is unavailable, report the blocker. Match the MSIX publisher to the certificate subject. Do not change the reserved Store identity to make an incompatible certificate fit.
+- For an owner-requested local Debug build or reinstall, use the established Debug configuration and the official certificate. Installation requires separate authorization. Verify only the installation result, installed version, and package status. Diagnose the signature, manifest, or dependencies only after installation fails, and do not run unrequested UI tests. Keep full validation for Release and Store builds. Run any mandatory cleanup quietly and report it concisely.
 - Use `artifacts/` as the only repository-local area for temporary, generated, compiled, and packaging output produced during work, including intermediates, logs, reports, and scratch files. Store each output type in a dedicated subdirectory; never place these outputs at the repository root or beside source files.
 
 ## Mandatory artifact cleanup
@@ -142,3 +153,7 @@ pwsh -NoProfile -File .\scripts\HelpMe.ps1 -Command build -Configuration Release
 ```
 
 Only when explicitly requested by the user, run the appropriate automated tests, such as `pwsh -NoProfile -File .\scripts\HelpMe.ps1 -Command test -Configuration Release -NoBuild`, or proportionate CLI smoke tests with a disposable `HELPME_DATA_DIR`. Run these checks before cleanup when they need the build output. Do not use real secrets or mutate PATH/fonts during validation.
+
+## Local build layout
+
+Run `pwsh -NoProfile -File ./scripts/HelpMe.ps1` from this checkout for the menu. Use direct commands for automation.

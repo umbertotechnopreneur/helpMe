@@ -1,7 +1,7 @@
 ﻿// SPDX-License-Identifier: MIT
 namespace HelpMe.Models;
 
-/// <summary>Distinguishes source and development access from the available Store entitlement states.</summary>
+/// <summary>Distinguishes source, development, local trial and Store entitlement states.</summary>
 public enum AppLicenseState
 {
     Source,
@@ -10,10 +10,13 @@ public enum AppLicenseState
     Trial,
     Expired,
     Unlicensed,
-    Unavailable
+    Unavailable,
+    LocalTrial,
+    LocalTrialEnded,
+    LocalTrialUnverifiable
 }
 
-/// <summary>Describes Store entitlement without storing or inventing a local trial start date.</summary>
+/// <summary>Describes the current Store entitlement or local trial state.</summary>
 public sealed record AppLicense(AppLicenseState State, DateTimeOffset? ExpiresAt = null)
 {
 
@@ -40,7 +43,15 @@ public sealed record AppLicense(AppLicenseState State, DateTimeOffset? ExpiresAt
     #region Properties
 
     public bool AllowsCommands => State is AppLicenseState.Source or AppLicenseState.Development
-        or AppLicenseState.Full or AppLicenseState.Trial;
+        or AppLicenseState.Full or AppLicenseState.Trial or AppLicenseState.LocalTrial
+        or AppLicenseState.LocalTrialEnded or AppLicenseState.LocalTrialUnverifiable;
+
+    public string? LocalTrialNotice => State switch
+    {
+        AppLicenseState.LocalTrialEnded => "Trial.LocalEnded",
+        AppLicenseState.LocalTrialUnverifiable => "Trial.LocalUnverifiable",
+        _ => null
+    };
 
     #endregion
 

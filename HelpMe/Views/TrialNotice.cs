@@ -15,11 +15,12 @@ internal static class TrialNotice
     /// <summary>Creates the current notice with optional onboarding guidance, omitting paid and source builds.</summary>
     internal static IRenderable Create(IAnsiConsole console, ILocalizationService text, bool detailed = false)
     {
-        var markup = MarkupFor(text, TerminalSession.For(console).License?.Invoke());
+        var license = TerminalSession.For(console).License?.Invoke();
+        var markup = MarkupFor(text, license);
 
         if (markup.Length == 0) return Text.Empty;
 
-        return detailed
+        return detailed && license?.LocalTrialNotice is null
             ? new Rows(new Markup(markup), new Text(text.Text("Trial.Explanation"), Style.Parse(TerminalTheme.Muted)))
             : new Markup(markup);
     }
@@ -41,6 +42,7 @@ internal static class TrialNotice
         if (!parts.HasValue) return [];
 
         var (message, label) = parts.Value;
+        if (label.Length == 0) return [Format(TerminalText.Clip(message, width), label)];
 
         if (TerminalText.Width(message + " - " + label) <= width) return [Format(message, label)];
 
@@ -64,8 +66,10 @@ internal static class TrialNotice
 
         license = license?.At(now);
 
-        if (license is null || license.State is AppLicenseState.Source or AppLicenseState.Development or AppLicenseState.Full)
+        if (license is null || license.State is AppLicenseState.Source or AppLicenseState.Development
+            or AppLicenseState.Full or AppLicenseState.LocalTrial)
             return null;
+        if (license.LocalTrialNotice is { } localTrialNotice) return (text.Text(localTrialNotice), "");
 
         var message = license.State switch
         {
@@ -81,7 +85,8 @@ internal static class TrialNotice
 
     /// <summary>Builds the shared one-line countdown and hyperlink without changing terminal cell content.</summary>
     private static string Format(string message, string label) =>
-        $"[{TerminalTheme.Muted}]{Markup.Escape(message)} - [/][underline {TerminalTheme.Info} link={AppLicense.StoreUrl}]{Markup.Escape(label)}[/]";
+        label.Length == 0 ? $"[{TerminalTheme.Muted}]{Markup.Escape(message)}[/]"
+            : $"[{TerminalTheme.Muted}]{Markup.Escape(message)} - [/][underline {TerminalTheme.Info} link={AppLicense.StoreUrl}]{Markup.Escape(label)}[/]";
 
     #endregion
 }
