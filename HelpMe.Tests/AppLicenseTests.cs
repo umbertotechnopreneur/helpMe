@@ -13,6 +13,15 @@ public sealed class AppLicenseTests
 
     #region Methods
 
+    /// <summary>Routes only the direct MSIX identity to the local trial.</summary>
+    [Theory]
+    [InlineData("VibeWare.HelpMe", true)]
+    [InlineData("vibeware.helpme", true)]
+    [InlineData("UmbertoGiacobbiDotBiz.HelpMe", false)]
+    [InlineData("Other.HelpMe", false)]
+    public void DirectPackage_UsesLocalTrial(string packageName, bool expected) =>
+        Assert.Equal(expected, AppLicenseService.UsesLocalTrial(packageName));
+
     /// <summary>Checks the last three days, partial days, and the exact expiration boundary.</summary>
     [Theory]
     [InlineData(72, 3)]

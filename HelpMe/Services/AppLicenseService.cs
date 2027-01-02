@@ -4,6 +4,7 @@ using HelpMe.Models;
 #if WINDOWS
 using System.Runtime.InteropServices;
 using VibeWare.Licensing;
+using Windows.ApplicationModel;
 using Windows.Services.Store;
 #endif
 
@@ -26,7 +27,7 @@ public interface IAppLicenseService
     #endregion
 }
 
-/// <summary>Uses Store licensing for packaged Windows builds and the local counter for unpackaged Windows releases.</summary>
+/// <summary>Uses Store licensing for Store packages and the local counter for direct Windows releases.</summary>
 public sealed class AppLicenseService(ILogger<AppLicenseService> logger, TimeProvider clock) : IAppLicenseService
 {
     #region Fields
@@ -77,8 +78,7 @@ public sealed class AppLicenseService(ILogger<AppLicenseService> logger, TimePro
         var identityResult = GetCurrentPackageFullName(ref length, IntPtr.Zero);
         if (identityResult == 15700) // APPMODEL_ERROR_NO_PACKAGE
         {
-            if (_localTrial is null) _localTrial = LocalTrial.Open("helpme", clock);
-            else _localTrial.Refresh();
+            RefreshLocalTrial();
             return;
         }
         _license = new(AppLicenseState.Unavailable);
@@ -87,6 +87,11 @@ public sealed class AppLicenseService(ILogger<AppLicenseService> logger, TimePro
             if (identityResult != 122)
             {
                 throw new InvalidOperationException("Unable to resolve the Windows package identity.");
+            }
+            if (UsesLocalTrial(Package.Current.Id.Name))
+            {
+                RefreshLocalTrial();
+                return;
             }
             var window = GetConsoleWindow();
             if (window == IntPtr.Zero)
@@ -135,8 +140,19 @@ public sealed class AppLicenseService(ILogger<AppLicenseService> logger, TimePro
 
     #endregion
 
+    /// <summary>Identifies the separately signed direct-distribution package.</summary>
+    internal static bool UsesLocalTrial(string packageName) =>
+        string.Equals(packageName, "VibeWare.HelpMe", StringComparison.OrdinalIgnoreCase);
+
 #if WINDOWS
     #region Implementation
+
+    /// <summary>Opens or refreshes the shared direct-distribution trial.</summary>
+    private void RefreshLocalTrial()
+    {
+        if (_localTrial is null) _localTrial = LocalTrial.Open("helpme", clock);
+        else _localTrial.Refresh();
+    }
 
     /// <summary>Checks package identity without reading a manifest or using executable location as entitlement.</summary>
     [DllImport("kernel32.dll", ExactSpelling = true)]

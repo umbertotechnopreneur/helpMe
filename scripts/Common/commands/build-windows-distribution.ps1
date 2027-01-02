@@ -131,7 +131,9 @@ try {
     $wixSource = Join-Path $work 'HelpMe.wxs'
     & (Join-Path $PSScriptRoot 'write-helpme-wix-source.ps1') -Payload $payload -Destination $wixSource `
         -Version $version -Architecture $Architecture
-    & $wix build $wixSource -arch $Architecture -pdbtype none -intermediateFolder (Join-Path $work 'wix') -o $stagedMsi | Out-Host
+    $wixUiSource = Join-Path $PSScriptRoot 'HelpMeInstallerUI.wxs'
+    & $wix build $wixSource $wixUiSource -ext WixToolset.UI.wixext -ext WixToolset.Netfx.wixext `
+        -arch $Architecture -pdbtype none -intermediateFolder (Join-Path $work 'wix') -o $stagedMsi | Out-Host
     if ($LASTEXITCODE -ne 0) { throw 'HelpMe MSI packaging failed.' }
     $installer = New-Object -ComObject WindowsInstaller.Installer
     $summary = $null
