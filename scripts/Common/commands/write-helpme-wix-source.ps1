@@ -37,7 +37,7 @@ $package = Add-HelpMeWixElement $source.DocumentElement 'Package' @{
     Name = 'HelpMe'; Manufacturer = 'Umberto Giacobbi'; Version = $Version; UpgradeCode = $upgradeCode
     Scope = 'perUser'; Language = '1033'; InstallerVersion = '500'; Compressed = 'yes'
 }
-[void](Add-HelpMeWixElement $package 'Icon' @{
+[void](Add-HelpMeWixElement $package 'Binary' @{
     Id = 'HelpMeSetupIcon'; SourceFile = (Join-Path $PSScriptRoot '../../../assets/HelpMe.ico')
 })
 [void](Add-HelpMeWixElement $package 'UIRef' @{ Id = 'HelpMeInstallerUI' })
