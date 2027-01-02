@@ -64,6 +64,9 @@ if (-not $Unsigned) {
 if ($Unsigned -and $null -ne $TimestampServer) {
     throw 'Unsigned packaging cannot use TimestampServer.'
 }
+if (-not $Unsigned -and $null -eq $TimestampServer) {
+    $TimestampServer = [uri]'http://time.certum.pl'
+}
 # Store packages are unsigned submission artifacts; signed Debug packages are for local testing.
 
 $repositoryRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..'))
@@ -228,7 +231,7 @@ if (@($Version.Split('.') | Where-Object { [long]$_ -gt 65535 }).Count -gt 0) { 
 if ($Channel -eq 'Store' -and $Version -notmatch '^[1-9]\d*\.\d+\.\d+\.0$') {
     throw 'Store package versions must have a nonzero major version and end in .0.'
 }
-$minimumWindowsVersion = if ($Channel -eq 'Store') { '10.0.22000.0' } else { '10.0.19041.0' }
+$minimumWindowsVersion = if ($Channel -in @('Store', 'Private')) { '10.0.22000.0' } else { '10.0.19041.0' }
 if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
     $artifactChannel = $Channel.ToLowerInvariant()
     $OutputDirectory = Join-Path $artifactsRoot "$artifactChannel\$Version\$Architecture"
@@ -260,9 +263,11 @@ if (-not $Unsigned) {
     if (-not [string]::Equals($certificate.Subject, $packagePublisher, [StringComparison]::Ordinal)) {
         throw "The signing certificate subject must match the package publisher '$packagePublisher'."
     }
-    if ($null -ne $TimestampServer -and (-not $TimestampServer.IsAbsoluteUri -or $TimestampServer.Scheme -ne 'https' `
-            -or $TimestampServer.UserInfo -or $TimestampServer.Query -or $TimestampServer.Fragment)) {
-        throw 'TimestampServer must be an absolute HTTPS URL without credentials, a query, or a fragment.'
+    if (-not $TimestampServer.IsAbsoluteUri) { throw 'TimestampServer must be an absolute URL.' }
+    $certumTimestamp = $TimestampServer.Scheme -eq 'http' -and $TimestampServer.Host -eq 'time.certum.pl' -and $TimestampServer.AbsolutePath -eq '/'
+    if (($TimestampServer.Scheme -ne 'https' -and -not $certumTimestamp) `
+            -or $TimestampServer.UserInfo -or $TimestampServer.Query -or $TimestampServer.Fragment) {
+        throw 'TimestampServer must be an HTTPS URL or the official Certum timestamp endpoint, without credentials, a query, or a fragment.'
     }
 }
 $escapedPublisher = [Security.SecurityElement]::Escape($packagePublisher)
@@ -288,7 +293,7 @@ foreach ($tool in @($makeAppx) + @($signTool | Where-Object { $null -ne $_ })) {
 $stage = Join-Path $outputRoot 'payload'
 $launcherBuild = Join-Path $outputRoot '.launcher-build'
 $launcherProject = Join-Path $repositoryRoot 'scripts/WindowsLauncher/HelpMe.Launcher.csproj'
-$launcherConfiguration = if ($Channel -eq 'Store') { 'Release' } else { 'Debug' }
+$launcherConfiguration = if ($Channel -eq 'Debug') { 'Debug' } else { 'Release' }
 $launcherRuntime = "win-$Architecture"
 $launcherStarted = $false
 $outputCreated = $false
@@ -316,6 +321,9 @@ if ($Channel -in @('Debug', 'Private') -and -not $Unsigned) {
     if ($null -ne $TimestampServer) { $appSignArguments += @('/tr', $TimestampServer.AbsoluteUri, '/td', 'SHA256') }
     foreach ($executable in @((Join-Path $stage 'hm.exe'), $launcherExecutable)) {
         Invoke-SdkCommand $signTool ($appSignArguments + @($executable))
+        $signature = Get-AuthenticodeSignature -LiteralPath $executable
+        if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ine $CertificateThumbprint -or
+            -not $signature.TimeStamperCertificate) { throw "The expected timestamped signature is missing from $executable." }
     }
 }
 $manifest = @"
@@ -372,6 +380,9 @@ if (-not $Unsigned) {
     Write-Host 'Signing with the selected current-user certificate and verifying the package.' -ForegroundColor Cyan
     Invoke-SdkCommand $signTool $signArguments
     Invoke-SdkCommand $signTool @('verify', '/pa', '/all', $packagePath)
+    $signature = Get-AuthenticodeSignature -LiteralPath $packagePath
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Thumbprint -ine $CertificateThumbprint -or
+        -not $signature.TimeStamperCertificate) { throw 'The MSIX timestamped signature is invalid.' }
 }
 $hash = (Get-FileHash -LiteralPath $packagePath -Algorithm SHA256).Hash
 "$hash  $([IO.Path]::GetFileName($packagePath))" | Set-Content -LiteralPath (Join-Path $outputRoot 'SHA256SUMS.txt') -Encoding utf8NoBOM

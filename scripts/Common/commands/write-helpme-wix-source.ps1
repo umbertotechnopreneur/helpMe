@@ -37,6 +37,29 @@ $package = Add-HelpMeWixElement $source.DocumentElement 'Package' @{
     Name = 'HelpMe'; Manufacturer = 'Umberto Giacobbi'; Version = $Version; UpgradeCode = $upgradeCode
     Scope = 'perUser'; Language = '1033'; InstallerVersion = '500'; Compressed = 'yes'
 }
+[void](Add-HelpMeWixElement $package 'Icon' @{
+    Id = 'HelpMeSetupIcon'; SourceFile = (Join-Path $PSScriptRoot '../../../assets/HelpMe.ico')
+})
+[void](Add-HelpMeWixElement $package 'UIRef' @{ Id = 'HelpMeInstallerUI' })
+$runtimeCheck = $source.CreateElement('netfx', 'DotNetCompatibilityCheck', 'http://wixtoolset.org/schemas/v4/wxs/netfx')
+foreach ($entry in @{
+    Property = 'HELPME_DOTNET_RESULT'; RuntimeType = 'core'; Platform = $Architecture
+    Version = '10.0.0'; RollForward = 'latestMinor'
+}.GetEnumerator()) { $runtimeCheck.SetAttribute($entry.Key, [string]$entry.Value) }
+[void]$package.AppendChild($runtimeCheck)
+[void](Add-HelpMeWixElement $package 'CustomAction' @{
+    Id = 'HelpMeRequireRuntime'
+    Error = "Install Microsoft .NET 10 Runtime for $Architecture from https://dotnet.microsoft.com/en-us/download/dotnet/10.0, then run setup again."
+})
+[void](Add-HelpMeWixElement $package 'CustomAction' @{
+    Id = 'HelpMeStartApplication'; FileRef = (Get-HelpMeWixId 'F' 'hm.exe')
+    ExeCommand = ''; Execute = 'immediate'; Return = 'asyncNoWait'
+})
+$executeSequence = Add-HelpMeWixElement $package 'InstallExecuteSequence'
+[void](Add-HelpMeWixElement $executeSequence 'Custom' @{
+    Action = 'HelpMeRequireRuntime'; After = 'LaunchConditions'
+    Condition = 'NOT Installed AND NOT (HELPME_DOTNET_RESULT = "0")'
+})
 [void](Add-HelpMeWixElement $package 'MajorUpgrade' @{ DowngradeErrorMessage = 'A newer version of HelpMe is already installed.' })
 [void](Add-HelpMeWixElement $package 'MediaTemplate' @{ EmbedCab = 'yes' })
 [void](Add-HelpMeWixElement $package 'Property' @{ Id = 'ARPNOMODIFY'; Value = '1' })

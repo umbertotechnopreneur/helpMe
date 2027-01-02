@@ -83,15 +83,19 @@ The MSIX Start-menu entry uses a small Windows launcher to open the terminal. Th
 ### Direct Windows packages
 
 Run `pwsh -NoProfile -File ./scripts/HelpMe.ps1 -Command windows -Architecture x64`
-or choose `arm64`. The command uses WiX 5 and the Windows SDK SignTool.
+or choose `arm64`. The command uses WiX 5, the matching WiX UI and Netfx
+extensions, and the Windows SDK SignTool.
 It writes a signed MSI, a portable ZIP with the same signed application
 payload, and SHA-256 checksums to `artifacts/windows/<architecture>/`.
 Use the matching Microsoft .NET 10 Runtime. The MSI installs for the
-current user and adds the installation directory to the user PATH.
+current user and adds the installation directory to the user PATH. If the
+matching runtime is missing, setup gives the Microsoft download location.
+After an interactive installation, you can start HelpMe from the completion
+window. A silent installation never starts it automatically.
 Extract the ZIP and run `hm.exe` for portable use.
 
 Both formats read the same trial record from
-`%LOCALAPPDATA%\VibeWare\Licensing\Trials\helpme.json`. The MSIX continues
-to read its Store license.
+`%LOCALAPPDATA%\VibeWare\Licensing\Trials\helpme.json`. The private MSIX
+uses the local trial; the Store MSIX reads its Store license.
 
 Keep only the latest validated package for each channel and architecture, its checksum, and minimal metadata. Preserve pending Store uploads, requested rollback packages, backups, and unresolved failure evidence. Clean generated output with literal, verified paths under `artifacts/`; never wipe the whole directory. Full repository rules are in [AGENTS.md](../AGENTS.md).
