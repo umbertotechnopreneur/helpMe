@@ -45,7 +45,9 @@ function Remove-HelpMeArtifactPath {
 function Get-HelpMeSourceVersion {
     $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
     [xml]$project = Get-Content -LiteralPath (Join-Path $repository 'HelpMe/HelpMe.csproj') -Raw
-    $version = [string]$project.Project.PropertyGroup.Version
+    $versionNodes = @($project.SelectNodes('/Project/PropertyGroup/Version'))
+    if ($versionNodes.Count -ne 1) { throw 'Expected exactly one source version.' }
+    $version = $versionNodes[0].InnerText.Trim()
     if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected a three-part source version.' }
     return $version
 }
