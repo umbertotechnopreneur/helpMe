@@ -38,6 +38,12 @@ provenance notes. The reference checks the DLL's SHA-256 before compiling.
 - Document current behavior, useful instructions, and known limitations. Do not add work-session narratives, PR numbers, CI run histories, or build/test evidence to general documentation.
 - Keep only the latest completed work summary and the latest user-facing changelog entry. Replace previous entries instead of accumulating them. Do not create standalone historical review or validation reports.
 
+## Windows releases using VibeWare Licensing
+
+- Deliver a portable ZIP or an MSI for a Windows release that uses the shared trial. Include the signed `VibeWare.Licensing.dll` and the relevant license notices. Coordinate the DLL version with VibeWare.
+- Sign the DLL, application executables and MSI with the Certum certificate `Open Source Developer Umberto Giacobbi` via SimplySign Desktop and use the Certum timestamp service. Verify the signatures before distribution.
+- Start the 21-day trial on first use, per Windows user and product. Give the MSI and portable ZIP the same product ID so they share the trial. After expiry, show a notice on startup with a **Continue** action and keep all features available.
+
 ## Distribution and build defaults
 
 - The commercial edition supports Windows 11 on x64 and ARM64. Use MSIX for Microsoft Store distribution and MSI or portable ZIP for direct distribution.
