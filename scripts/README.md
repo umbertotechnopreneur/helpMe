@@ -6,7 +6,7 @@ I keep development and packaging commands behind one entry point:
 pwsh -NoProfile -File ./scripts/HelpMe.ps1
 ```
 
-With no arguments it prints help. Implementations under `Common/` are private helpers. Use the entry point locally and in CI; do not copy those implementations into another launcher.
+With no arguments it prints help. Use this entry point locally. Implementations under `Common/` are private helpers.
 
 ## Local development
 
@@ -23,7 +23,7 @@ pwsh -NoProfile -File ./scripts/HelpMe.ps1 -Command clean
 
 Use `-Command format` to apply formatting, `-Command status` for Git status, and `-Command changelog -Verify` to check the changelog. The changelog generator remains an internal utility called by this entry point. `-Command smoke` explicitly runs the basic CLI checks with a disposable data directory and no OpenAI credentials. Tests can reuse a matching build with `-NoBuild`.
 
-When you explicitly want automated tests:
+Run automated tests and CLI smoke checks locally after the owner explicitly approves the proposed checks:
 
 ```powershell
 pwsh -NoProfile -File ./scripts/HelpMe.ps1 -Command test
@@ -34,11 +34,11 @@ pwsh -NoProfile -File ./scripts/HelpMe.ps1 -Command clean
 
 The application uses SQLite schema 12 and does not automatically upgrade an existing schema 11 database. Close HelpMe and back up the database before carrying out any separately authorized manual migration.
 
-Builds use `artifacts/build`; test results use `artifacts/test-results`. `clean` runs `dotnet clean` and removes those transient directories, disposable CLI smoke data, and the CI notice-check output. It leaves packages, backups, and unrelated task directories alone. No command commits, pushes, changes a version, or publishes a release.
+Builds use `artifacts/build`; test results use `artifacts/test-results`. `clean` runs `dotnet clean` and removes those transient directories, disposable CLI smoke data, and notice-check output. It leaves packages, backups, and unrelated task directories alone. No command commits, pushes, changes a version, or publishes a release.
 
 ## Linux Debian packages
 
-Packaging targets glibc-based Debian/Ubuntu systems on x64 (`amd64`) and ARM64 (`arm64`). It is not an Alpine/musl package and does not establish compatibility with every Debian derivative. macOS builds and packages are outside the current scope.
+Build Debian packages on a Linux machine designated and authorized by the owner. When the owner authorizes the existing WSL environment, keep the checkout and build output on its Linux filesystem. Packages target glibc-based Debian/Ubuntu systems on x64 (`amd64`) and ARM64 (`arm64`).
 
 Run the builder on Linux with `dpkg-deb`, `chmod`, and the development tools above:
 
@@ -68,15 +68,17 @@ The installer uses `sudo -n apt-get install --reinstall --no-install-recommends`
 
 Bash can run conversational commands without PowerShell. PowerShell 7 is still required for PowerShell commands and the generated script, file-preview, and skill wrappers. Clipboard and PDF integrations are optional; see the [command guide](../docs/CLI_REFERENCE.md#linux-path-clipboard-and-pdf-integration).
 
-## CI and GitHub releases
+## Local packaging and GitHub releases
 
-Start GitHub Actions manually. The quality workflow lets you choose a target and build configuration, with tests and Debian packaging as explicit options. Windows validation uses x64. A Debian release or rehearsal requires both supported Linux architectures and reuses its quality workflow outputs. Store packaging uses the separate Windows MSIX workflow and keeps both required package architectures. Release draft creation is opt-in.
+Build Release packages from the same approved commit on the authorized machine for each platform. Prepare both x64 and ARM64 packages for a Debian release. Sign the final Debian packages with the approved OpenPGP key and verify the detached signatures. For direct Windows packages, use the Windows command below and verify the Certum signatures and timestamps before distribution.
 
-Use `HelpMe.ps1 -Command build`, `-Command test`, `-Command deb`, `-Command store-msix`, and `-Command clean` for the corresponding local commands. They never start GitHub Actions.
+The owner chooses the source version. Create the matching annotated `v<version>` tag after the source is on `main` and the owner explicitly authorizes tagging. For an authorized GitHub release, attach the completed MSI, ZIP, and Debian packages, the SHA-256 checksums, and the Debian signatures to the draft. Verify the copies prepared for upload. Publish after approval, then verify the downloads before removing any older release that the owner has authorized you to remove.
 
-The owner chooses the source version and creates an annotated `v<version>` tag only after that source is on `main`. A release run verifies the tag and source before preparing a draft with both Debian packages and checksums. You review and publish the draft. A manual rehearsal builds downloadable CI artifacts without creating a release or tag. Merging into `main` does not publish anything.
+### Windows MSIX packages
 
-The Store workflow creates unsigned Windows x64 and ARM64 MSIX files for separate Partner Center submission. It does not upload to the Store. Store, Debug, and Private packages require a separately installed Microsoft .NET 10 Runtime matching the package architecture; obtain it from [Microsoft](https://dotnet.microsoft.com/en-us/download/dotnet/10.0). `store-msix` is restricted to GitHub Actions. The `msix` command packages an already prepared framework-dependent Windows payload. Debug and Private packages use the owner's official Certum certificate, selected through `VIBEWARE_RELEASE_CERTIFICATE_THUMBPRINT` and available with its private key in the current user's certificate store. Their publisher is the certificate subject; the Store identity remains unchanged. A different publisher produces a different Windows package identity and does not replace an older package signed under another publisher. `install-debug-msix` retains the explicit owner-selected four-part version and requires separate installation authorization.
+Keep MSIX packages separate from GitHub Releases. For an authorized Store submission, run `HelpMe.ps1 -Command store-msix -Version <three-part-version>` on Windows. It prepares unsigned x64 and ARM64 packages with the reserved Store identity in `artifacts/store/<version>.0/`. Submit the packages through Partner Center.
+
+Store, Debug, and Private packages require a separately installed Microsoft .NET 10 Runtime matching the package architecture. The `msix` command packages an already prepared framework-dependent Windows payload for Debug and Private use. These channels use the owner's official Certum certificate, selected through `VIBEWARE_RELEASE_CERTIFICATE_THUMBPRINT` and available with its private key in the current user's certificate store. Their publisher is the certificate subject. A different publisher produces a different Windows package identity and does not replace an older package signed under another publisher. `install-debug-msix` retains the explicit owner-selected four-part version and requires separate installation authorization. [Microsoft .NET 10 Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0)
 
 The MSIX Start-menu entry uses a small Windows launcher to open the terminal. The `hm.exe` execution alias invokes the console app directly. Before installing a Debug package, the helper checks for a compatible shared .NET 10 Runtime for the selected architecture. It reports a missing prerequisite and its official download location.
 

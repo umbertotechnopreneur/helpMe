@@ -1,4 +1,3 @@
 # Latest completed work
 
-- Made validation and Debian packaging selectable and split Store, preview and release artifact retention by target.
-- Aligned repository guidance and task files with the workspace standard.
+- Removed GitHub workflows and documented local packaging, signing, and test approval. Enabled local Store package preparation with the reserved Store identity.

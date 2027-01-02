@@ -1,3 +1,3 @@
 # Engineering decisions
 
-- Windows uses MSIX for Microsoft Store and MSI or portable ZIP for direct distribution. Linux uses native x64 and ARM64 Debian packages. Keep the Store, release rehearsal and validation workflows distinct. See [AGENTS.md](../../AGENTS.md).
+- Build Windows MSI, ZIP, and MSIX packages locally. Build Debian packages on authorized Linux. GitHub Releases hosts finished MSI, ZIP, and Debian packages. Store submission uses Partner Center. See [AGENTS.md](../../AGENTS.md).

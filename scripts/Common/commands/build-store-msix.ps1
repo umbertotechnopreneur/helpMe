@@ -27,13 +27,13 @@
 [CmdletBinding()]
 param(
     [ValidatePattern('^[1-9][0-9]*\.[0-9]+\.[0-9]+$')][string]$Version = '1.0.0',
+    [Parameter(Mandatory)][string]$WorkDirectory,
     [string]$SdkBinDirectory
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 if (-not $IsWindows) { throw 'Store MSIX packaging requires Windows.' }
-if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Build Store MSIX only through GitHub Actions.' }
 foreach ($part in $Version.Split('.')) {
     $number = 0
     if (-not [int]::TryParse($part, [ref]$number) -or $number -gt 65535) {
@@ -42,47 +42,53 @@ foreach ($part in $Version.Split('.')) {
 }
 
 $repositoryRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..\..'))
+. (Join-Path $PSScriptRoot '../artifacts.ps1')
 $packageVersion = "$Version.0"
-$outputRoot = Join-Path $repositoryRoot "artifacts/store/$packageVersion"
-$publishRoot = Join-Path $outputRoot 'publish'
-$architectures = @('x64', 'arm64')
-foreach ($architecture in $architectures) {
-    if (Test-Path -LiteralPath (Join-Path $outputRoot $architecture)) {
-        throw "Store package output already exists for $architecture. Choose a new version or move the existing output first."
-    }
-    if (Test-Path -LiteralPath (Join-Path $publishRoot $architecture)) {
-        throw "Store publish output already exists for $architecture. Choose a new version or move the existing output first."
-    }
+$outputRoot = Resolve-HelpMeArtifactPath "artifacts/store/$packageVersion"
+if (Test-Path -LiteralPath $outputRoot) {
+    throw "Store package output already exists at $outputRoot. Preserve the existing package set before rebuilding the same version."
 }
+$work = Resolve-HelpMeArtifactPath (Join-Path $WorkDirectory 'store-msix')
+$stagedPackages = Join-Path $work 'packages'
 
 Write-Host "Building Store MSIX $packageVersion on $([Environment]::MachineName)" -ForegroundColor Cyan
 $project = Join-Path $repositoryRoot 'HelpMe/HelpMe.csproj'
 $exportNotices = Join-Path $PSScriptRoot 'export-third-party-notices.ps1'
 $packageMsix = Join-Path $PSScriptRoot 'package-msix.ps1'
-foreach ($architecture in $architectures) {
+foreach ($architecture in @('x64', 'arm64')) {
     $runtime = "win-$architecture"
-    $publishDirectory = Join-Path $publishRoot $architecture
-    $packageDirectory = Join-Path $outputRoot $architecture
+    $publishDirectory = Join-Path $work "publish/$architecture"
+    $buildDirectory = Join-Path $work "build/$architecture"
+    $packageDirectory = Join-Path $stagedPackages $architecture
     Write-Host "Publishing $runtime in Release" -ForegroundColor Cyan
-    & dotnet publish $project --configuration Release --runtime $runtime --self-contained false `
-        -p:PublishSingleFile=false -p:RollForward=LatestMinor -p:DebugType=None -p:DebugSymbols=false `
-        "-p:Version=$Version" "-p:FileVersion=$packageVersion" -p:TreatWarningsAsErrors=true `
-        --output $publishDirectory
-    if ($LASTEXITCODE -ne 0) { throw "Release publish failed for $runtime." }
+    try {
+        & dotnet publish $project --configuration Release --runtime $runtime --self-contained false `
+            -p:PublishSingleFile=false -p:RollForward=LatestMinor -p:DebugType=None -p:DebugSymbols=false `
+            "-p:Version=$Version" "-p:FileVersion=$packageVersion" -p:TreatWarningsAsErrors=true `
+            --artifacts-path $buildDirectory --output $publishDirectory
+        if ($LASTEXITCODE -ne 0) { throw "Release publish failed for $runtime." }
 
-    & $exportNotices -OutputDirectory $publishDirectory -Runtime $runtime
-    $packageArguments = @{
-        PublishDirectory = $publishDirectory
-        OutputDirectory = $packageDirectory
-        Architecture = $architecture
-        Channel = 'Store'
-        Version = $packageVersion
-        Unsigned = $true
+        & $exportNotices -OutputDirectory $publishDirectory -Runtime $runtime `
+            -AssetsFile (Join-Path $buildDirectory 'obj/HelpMe/project.assets.json')
+        $packageArguments = @{
+            PublishDirectory = $publishDirectory
+            OutputDirectory = $packageDirectory
+            Architecture = $architecture
+            Channel = 'Store'
+            Version = $packageVersion
+            Unsigned = $true
+        }
+        if (-not [string]::IsNullOrWhiteSpace($SdkBinDirectory)) {
+            $packageArguments.SdkBinDirectory = $SdkBinDirectory
+        }
+        $null = & $packageMsix @packageArguments
+    } finally {
+        if (Test-Path -LiteralPath $buildDirectory) {
+            & dotnet clean $project --configuration Release --runtime $runtime `
+                --artifacts-path $buildDirectory --output $publishDirectory --verbosity quiet
+            if ($LASTEXITCODE -ne 0) { Write-Warning "Store build cleanup failed for $runtime. Removing isolated output." }
+        }
     }
-    if (-not [string]::IsNullOrWhiteSpace($SdkBinDirectory)) {
-        $packageArguments.SdkBinDirectory = $SdkBinDirectory
-    }
-    & $packageMsix @packageArguments
 
     $metadata = Get-Content -LiteralPath (Join-Path $packageDirectory 'package.json') -Raw | ConvertFrom-Json
     if ($metadata.packageName -cne 'UmbertoGiacobbiDotBiz.HelpMe' -or
@@ -97,4 +103,6 @@ foreach ($architecture in $architectures) {
         throw "Store MSIX is missing for $architecture."
     }
 }
+[void][IO.Directory]::CreateDirectory((Split-Path -Parent $outputRoot))
+[IO.Directory]::Move($stagedPackages, $outputRoot)
 Write-Host "Both unsigned Store MSIX packages are ready in $outputRoot" -ForegroundColor Cyan

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 <#
 .SYNOPSIS
-Single supported entry point for local development and CI packaging.
+Single supported entry point for local development and release packaging.
 #>
 [CmdletBinding()]
 param(
@@ -72,8 +72,8 @@ HelpMe repository commands
 Development
   preflight, status, restore, build, test, smoke, clean
   format, check-format, check-xml, changelog
-  Default configuration: Debug. Use -Configuration Release explicitly for CI.
-  Development output: artifacts/build. Tests and CLI smoke checks are explicit commands.
+  Default configuration: Debug. Use -Configuration Release explicitly for release builds.
+  Development output: artifacts/build. Run tests and CLI smoke checks locally after approval.
 
 Linux
   deb [-Runtime linux-x64|linux-arm64] [-Configuration Debug|Release]
@@ -89,7 +89,7 @@ Windows
        [-Version <four-part-version>] [-Unsigned] [-CertificateThumbprint <thumbprint>]
   install-debug-msix -Version <four-part-version> [-Architecture x64|arm64]
   store-msix [-Version <three-part-version>]
-  Store MSIX artifacts are built in GitHub Actions.
+  Builds unsigned Store submission MSIX packages on Windows.
 
 Utilities
   notices -Runtime <rid> -OutputDirectory artifacts/<payload> [-AssetsFile <path>]
@@ -191,7 +191,6 @@ try {
         }
         'msix' {
             if (-not $PublishDirectory -or -not $Architecture -or -not $Channel) { throw 'msix requires -PublishDirectory, -Architecture and -Channel.' }
-            if ($Channel -eq 'Store' -and $env:GITHUB_ACTIONS -ne 'true') { throw 'Store packaging runs only in GitHub Actions.' }
             $arguments = @{ PublishDirectory = $PublishDirectory; Architecture = $Architecture; Channel = $Channel; Unsigned = $Unsigned }
             foreach ($name in @('OutputDirectory', 'Version', 'CertificateThumbprint', 'SdkBinDirectory', 'TimestampServer')) {
                 $value = Get-Variable -Name $name -ValueOnly
@@ -209,8 +208,7 @@ try {
             & (Join-Path $commands 'install-debug-msix.ps1') @arguments
         }
         'store-msix' {
-            if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Store packaging runs only in GitHub Actions.' }
-            $arguments = @{ Version = $(if ($Version) { $Version } else { Get-HelpMeSourceVersion }) }
+            $arguments = @{ Version = $(if ($Version) { $Version } else { Get-HelpMeSourceVersion }); WorkDirectory = $launcherRunPath }
             if ($SdkBinDirectory) { $arguments.SdkBinDirectory = $SdkBinDirectory }
             & (Join-Path $commands 'build-store-msix.ps1') @arguments
         }

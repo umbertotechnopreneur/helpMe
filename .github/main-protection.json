@@ -1,29 +1,5 @@
 {
-  "required_status_checks": {
-    "strict": true,
-    "checks": [
-      {
-        "context": "Lint",
-        "app_id": 15368
-      },
-      {
-        "context": "Build (windows-latest)",
-        "app_id": 15368
-      },
-      {
-        "context": "Build (ubuntu-latest)",
-        "app_id": 15368
-      },
-      {
-        "context": "Analyze C#",
-        "app_id": 15368
-      },
-      {
-        "context": "Review dependencies",
-        "app_id": 15368
-      }
-    ]
-  },
+  "required_status_checks": null,
   "enforce_admins": true,
   "required_pull_request_reviews": {
     "dismiss_stale_reviews": true,

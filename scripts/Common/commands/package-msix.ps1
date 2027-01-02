@@ -43,7 +43,6 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\bundled-skills.ps1')
 $bundledSkillFiles = @(Get-BundledSkillFiles)
 if (-not $IsWindows) { throw 'MSIX packaging and certificate-store signing require Windows.' }
-if ($Channel -eq 'Store' -and $env:GITHUB_ACTIONS -ne 'true') { throw 'Store MSIX packages are built only in GitHub Actions.' }
 if ($Channel -eq 'Debug' -and $Unsigned) { throw 'Local Debug MSIX packages require the official Certum signing certificate.' }
 if ($Channel -eq 'Private' -and $Unsigned) { throw 'Private MSIX packages require the official signing certificate.' }
 if ($Unsigned -and -not [string]::IsNullOrWhiteSpace($CertificateThumbprint)) {
